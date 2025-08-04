@@ -1,0 +1,56 @@
+buildscript {
+    dependencies {
+        classpath libs.avro.tools
+    }
+}
+
+plugins {
+    id 'java'
+    alias libs.plugins.avro
+}
+
+group = 'com.izeye.helloworld'
+version = '1.0-SNAPSHOT'
+
+def avroSchemasDir = "src/main/custom"
+def avroCodeGenerationDir = "build/generated-main-avro-custom-java"
+
+sourceSets.main.java.srcDirs += [avroCodeGenerationDir]
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation libs.avro
+
+    testImplementation platform('org.junit:junit-bom:5.9.1')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+tasks.register('customAvroCodeGeneration') {
+    inputs.dir(avroSchemasDir)
+    outputs.dir(avroCodeGenerationDir)
+
+    logging.captureStandardOutput(LogLevel.INFO)
+    logging.captureStandardError(LogLevel.ERROR)
+
+    doLast {
+        new org.apache.avro.tool.SpecificCompilerTool().run(System.in, System.out, System.err, List.of(
+                "-encoding", "UTF-8",
+                "-string",
+                "-fieldVisibility", "private",
+                "-noSetters",
+                "schema", "$projectDir/$avroSchemasDir".toString(),
+                "$projectDir/$avroCodeGenerationDir".toString()
+        ))
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    dependsOn('customAvroCodeGeneration')
+}
+
+test {
+    useJUnitPlatform()
+}
